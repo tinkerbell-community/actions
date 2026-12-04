@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// MaxZeroMiB caps ZERO_MIB, which keeps the MiB to bytes conversion far from overflowing.
+const MaxZeroMiB = 1024
+
 // Config holds the Action's inputs.
 type Config struct {
 	// Disks are the block devices to wipe, as given (symlinks not yet resolved).
@@ -36,6 +39,9 @@ func ParseConfig(getenv func(string) string) (Config, error) {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n < 0 {
 			return Config{}, fmt.Errorf("ZERO_MIB must be a non-negative integer, got %q", v)
+		}
+		if n > MaxZeroMiB {
+			return Config{}, fmt.Errorf("ZERO_MIB must be at most %d, got %d", MaxZeroMiB, n)
 		}
 		cfg.ZeroMiB = n
 	}
