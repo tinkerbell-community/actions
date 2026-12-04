@@ -11,6 +11,7 @@ const bufSize = 1 << 20
 // Device is a block device (or, in tests, a regular file) that can be wiped.
 type Device interface {
 	io.WriterAt
+	io.Closer
 	Sync() error
 	// Discard issues BLKDISCARD on the whole device. ErrDiscardUnsupported means it is not supported.
 	Discard() error

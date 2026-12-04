@@ -14,8 +14,22 @@ type blockDevice struct {
 	*os.File
 }
 
+// systemDeps are the real, Linux implementations.
+var systemDeps = deps{
+	resolve: ResolveDevice,
+	open: func(name string) (Device, error) {
+		d, err := openDevice(name)
+		if err != nil {
+			return nil, err
+		}
+		return d, nil
+	},
+}
+
+// openDevice opens /dev/<name> with O_EXCL, which on a block device means exclusive access (EBUSY
+// when in use) rather than file creation.
 func openDevice(name string) (*blockDevice, error) {
-	f, err := os.OpenFile("/dev/"+name, os.O_RDWR, 0)
+	f, err := os.OpenFile("/dev/"+name, os.O_RDWR|os.O_EXCL, 0)
 	if err != nil {
 		return nil, err
 	}

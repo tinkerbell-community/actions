@@ -82,6 +82,7 @@ func (d *fakeDevice) WriteAt(p []byte, _ int64) (int, error) {
 	d.calls = append(d.calls, "write")
 	return len(p), nil
 }
+func (d *fakeDevice) Close() error   { return nil }
 func (d *fakeDevice) Sync() error    { d.calls = append(d.calls, "sync"); return nil }
 func (d *fakeDevice) Discard() error { d.calls = append(d.calls, "discard"); return nil }
 func (d *fakeDevice) Rescan() error  { d.calls = append(d.calls, "rescan"); return nil }

@@ -86,6 +86,15 @@ func (r Roots) partitions(disk string) ([]partInfo, error) {
 	return parts, nil
 }
 
+// PartitionNames returns the kernel names of the partitions of disk.
+func (r Roots) PartitionNames(disk string) ([]string, error) {
+	parts, err := r.partitions(disk)
+	if err != nil {
+		return nil, err
+	}
+	return partNames(parts), nil
+}
+
 // Geometry returns the size in bytes of disk and its partitions, from sysfs.
 func (r Roots) Geometry(disk string) (int64, []Partition, error) {
 	sectors, err := r.readInt(filepath.Join(r.blockDir(disk), "size"))
