@@ -30,27 +30,70 @@ It does not overwrite the whole disk and is not a secure erase.
 
 Before anything is written, every device is checked, and if any check fails the whole run fails
 without writing. A device must be a block device and a whole disk (not a partition), must not be
-read-only, and neither it nor any of its partitions may be mounted or used as swap.
+read-only, and neither it nor any of its partitions may be mounted, used as swap, or have holders
+(an active device-mapper, LVM, md or crypt device on top of it; the holder is named in the error).
 
 ## Example
+
+A `tinkerbell.org/v1alpha2` Task:
 
 ```yaml
 apiVersion: tinkerbell.org/v1alpha2
 kind: Task
 metadata:
-  name: deprovision
+  name: wipe-disks
+  namespace: tinkerbell
 spec:
   actions:
   - name: wipe disks
     image: quay.io/tinkerbell/actions/wipe:latest
     timeoutSeconds: 300
-    environment:
+    env:
       DEST_DISKS: /dev/disk/by-id/nvme-EXAMPLE-SERIAL,/dev/disk/by-id/ata-EXAMPLE-SERIAL
       ZERO_MIB: "1"
       DISCARD: "true"
       DRY_RUN: "false"
 ```
 
-The field names of the Action in your Tinkerbell version may differ; the `image` and
-`environment` are what matter. This Action needs access to the raw block devices, so it only works
-where Actions run privileged, which is the case for the docker and containerd agent runtimes.
+This Action needs access to the raw block devices, so it only works where Actions run privileged,
+which is the case for the docker and containerd agent runtimes.
+
+## Use with Cluster API Provider Tinkerbell
+
+CAPT runs a TinkerbellMachine's `spec.deprovision` Tasks on its Hardware when the machine is
+deleted, before the Hardware is powered off and released. Each entry is either a reference to a
+Task you manage (`taskRef`) or an inline Task (`taskInline`):
+
+```yaml
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: TinkerbellMachineTemplate
+metadata:
+  name: workers
+spec:
+  template:
+    spec:
+      deprovision:
+        timeoutSeconds: 1800
+        tasks:
+        - name: wipe
+          taskRef:
+            name: wipe-disks
+            namespace: tinkerbell
+```
+
+or inline, taking the first storage device from the Hardware instead of a fixed path:
+
+```yaml
+      deprovision:
+        tasks:
+        - name: wipe
+          taskInline:
+            actions:
+            - name: wipe disks
+              image: quay.io/tinkerbell/actions/wipe:latest
+              timeoutSeconds: 300
+              env:
+                DEST_DISKS: "{{ (index .hardware.spec.storageDevices 0).name }}"
+```
+
+Check that the Hardware's device list names the disks you mean to erase before using the inline form.

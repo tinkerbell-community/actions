@@ -2,8 +2,10 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -131,6 +133,16 @@ func (r Roots) CheckDisk(name string) error {
 		names[p.name] = true
 	}
 
+	for _, n := range append([]string{name}, partNames(parts)...) {
+		holders, err := os.ReadDir(filepath.Join(r.blockDir(name), holderPath(name, n)))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("%s: %w", n, err)
+		}
+		if len(holders) > 0 {
+			return fmt.Errorf("%s is in use by %s (a device-mapper, LVM, md or crypt device is active on it)", n, holders[0].Name())
+		}
+	}
+
 	f, err := os.Open(filepath.Join(r.Proc, "self/mountinfo"))
 	if err != nil {
 		return fmt.Errorf("reading mountinfo: %w", err)
@@ -217,4 +229,20 @@ func ResolveDevice(path string) (string, error) {
 		return "", fmt.Errorf("%s (%s) is not a block device", path, resolved)
 	}
 	return filepath.Base(resolved), nil
+}
+
+func partNames(parts []partInfo) []string {
+	names := make([]string, 0, len(parts))
+	for _, p := range parts {
+		names = append(names, p.name)
+	}
+	return names
+}
+
+// holderPath is the holders directory of n relative to the disk's sysfs directory.
+func holderPath(disk, n string) string {
+	if n == disk {
+		return "holders"
+	}
+	return filepath.Join(n, "holders")
 }

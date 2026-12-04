@@ -140,6 +140,20 @@ func TestCheckDiskRefusals(t *testing.T) {
 			},
 		},
 		{
+			name: "disk has a holder", disk: "sda", wantErr: "dm-0",
+			mutate: func(t *testing.T, r Roots) {
+				t.Helper()
+				write(t, filepath.Join(r.blockDir("sda"), "holders/dm-0/uevent"), "")
+			},
+		},
+		{
+			name: "partition has a holder", disk: "sda", wantErr: "md127",
+			mutate: func(t *testing.T, r Roots) {
+				t.Helper()
+				write(t, filepath.Join(r.blockDir("sda"), "sda2/holders/md127/uevent"), "")
+			},
+		},
+		{
 			name: "swap on partition", disk: "sda", wantErr: "swap",
 			mutate: func(t *testing.T, r Roots) {
 				t.Helper()
