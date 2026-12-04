@@ -27,6 +27,7 @@ jobs:
           - taloscmdline
           - talosmeta
           - ubootenv
+          - wipe
           - writefile
     permissions:
       contents: read

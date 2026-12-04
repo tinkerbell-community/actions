@@ -18,6 +18,7 @@ This repository is a suite of reusable Tinkerbell Actions that are used to compo
 | [taloscmdline](/taloscmdline/)    | Set kernel arguments in Talos Linux unified kernel images |
 | [talosmeta](/talosmeta/)          | Write Talos Linux network configuration to the META partition |
 | [ubootenv](/ubootenv/)            | Update U-Boot environment variables on a block device |
+| [wipe](/wipe/)                  | Clear disk metadata (partition tables, filesystem and RAID signatures) before a machine is reused |
 | [writefile](/writefile/)          | Write a file to a file system on a block device |
 
 ## Releases

@@ -59,6 +59,7 @@ jobs:
           - taloscmdline
           - talosmeta
           - ubootenv
+          - wipe
           - writefile
     steps:
       - uses: actions/checkout@v7
