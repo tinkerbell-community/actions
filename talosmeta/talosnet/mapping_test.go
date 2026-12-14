@@ -26,7 +26,7 @@ const (
 )
 
 func ipv4(address, prefix, gateway string) *hardware.IP {
-	return &hardware.IP{Address: address, Prefix: prefix, Gateway: gateway}
+	return &hardware.IP{Address: address, Prefix: hardware.Number(prefix), Gateway: gateway}
 }
 
 func withIPAM(ipam *hardware.IPAM) hardware.NetworkInterface {
@@ -538,5 +538,50 @@ func TestParseRoundTrip(t *testing.T) {
 	}
 	if len(cfg.Hostnames) != 1 || cfg.Hostnames[0].Hostname != "node1" {
 		t.Fatalf("unexpected config: %+v", cfg)
+	}
+}
+
+func TestFromHardwareInterfaceLevelVLANAndHostname(t *testing.T) {
+	spec := specOf(map[string]hardware.NetworkInterface{mac1: withIPAM(&hardware.IPAM{
+		Hostname: "node1",
+		VLANID:   "100",
+		IPv4:     ipv4("10.0.80.10", "24", "10.0.80.1"),
+	})})
+
+	cfg, err := FromHardware(spec, Options{Namer: staticNamer{mac1: "eth0"}})
+	if err != nil {
+		t.Fatalf("FromHardware() error: %v", err)
+	}
+
+	if !reflect.DeepEqual(linkNames(cfg), []string{"eth0", "eth0.100"}) {
+		t.Fatalf("expected eth0 and eth0.100, got %v", linkNames(cfg))
+	}
+	if len(cfg.Addresses) != 1 || cfg.Addresses[0].LinkName != "eth0.100" {
+		t.Fatalf("expected the address on eth0.100, got %+v", cfg.Addresses)
+	}
+	if len(cfg.Hostnames) != 1 || cfg.Hostnames[0].Hostname != "node1" {
+		t.Fatalf("expected host name node1, got %+v", cfg.Hostnames)
+	}
+}
+
+func TestFromHardwareBondKeepsInterfaceLevelVLAN(t *testing.T) {
+	spec := specOf(map[string]hardware.NetworkInterface{
+		mac1: withIPAM(&hardware.IPAM{Hostname: "node1", VLANID: "80", IPv4: ipv4("10.0.80.10", "24", "10.0.80.1")}),
+		mac2: {},
+	})
+
+	cfg, err := FromHardware(spec, Options{
+		Namer: staticNamer{mac1: "eth0", mac2: "eth1"},
+		Bond:  &Bond{Name: "bond1", Mode: "balance-rr"},
+	})
+	if err != nil {
+		t.Fatalf("FromHardware() error: %v", err)
+	}
+
+	if !reflect.DeepEqual(linkNames(cfg), []string{"bond1", "eth0", "eth1", "bond1.80"}) {
+		t.Fatalf("unexpected links %v", linkNames(cfg))
+	}
+	if len(cfg.Hostnames) != 1 || cfg.Hostnames[0].Hostname != "node1" {
+		t.Fatalf("expected host name node1, got %+v", cfg.Hostnames)
 	}
 }

@@ -173,7 +173,13 @@ func bondIPAM(nics []nic) (*hardware.IPAM, error) {
 		}
 
 		if *chosen == nil {
-			*chosen = ip
+			// The merged IPAM belongs to no interface, so the chosen address
+			// carries its interface's host name and VLAN in the per-family
+			// fields, which IPAM.HostnameFor and VLANFor fall back to.
+			resolved := *ip
+			resolved.Hostname = from.ipam.HostnameFor(ip)
+			resolved.VLANID = from.ipam.VLANFor(ip)
+			*chosen = &resolved
 
 			return nil
 		}
@@ -218,7 +224,7 @@ func addIPAM(cfg *Config, link string, ipam *hardware.IPAM) error {
 			continue
 		}
 
-		if err := addAddress(cfg, link, f.ip, f.number); err != nil {
+		if err := addAddress(cfg, link, f.ip, ipam.VLANFor(f.ip), f.number); err != nil {
 			return fmt.Errorf("%s: %w", f.name, err)
 		}
 	}
@@ -226,7 +232,7 @@ func addIPAM(cfg *Config, link string, ipam *hardware.IPAM) error {
 	return nil
 }
 
-func addAddress(cfg *Config, link string, ip *hardware.IP, family int64) error {
+func addAddress(cfg *Config, link string, ip *hardware.IP, vlanID hardware.Number, family int64) error {
 	addr, err := netip.ParseAddr(ip.Address)
 	if err != nil {
 		return fmt.Errorf("parsing address %q: %w", ip.Address, err)
@@ -237,12 +243,12 @@ func addAddress(cfg *Config, link string, ip *hardware.IP, family int64) error {
 		return fmt.Errorf("address %s is not an IPv%d address", addr, family)
 	}
 
-	prefixLen, err := PrefixLength(ip.Prefix, family)
+	prefixLen, err := PrefixLength(string(ip.Prefix), family)
 	if err != nil {
 		return fmt.Errorf("prefix %q: %w", ip.Prefix, err)
 	}
 
-	attachTo, err := vlanLink(cfg, link, ip.VLANID)
+	attachTo, err := vlanLink(cfg, link, string(vlanID))
 	if err != nil {
 		return err
 	}
@@ -372,7 +378,7 @@ func addMachineSettings(cfg *Config, nics []nic) {
 			}
 
 			if hostname == "" {
-				hostname = strings.TrimSpace(ip.Hostname)
+				hostname = strings.TrimSpace(n.ipam.HostnameFor(ip))
 			}
 
 			if domain == "" && len(ip.DomainSearchList) > 0 {

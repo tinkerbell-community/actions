@@ -78,3 +78,40 @@ func TestParseErrors(t *testing.T) {
 		})
 	}
 }
+
+// Tinkerbell v0.29 stores upstream's shape: integer prefix and vlanID, and the
+// host name and VLAN once per interface rather than per address family.
+func TestParseDecodesUpstreamShape(t *testing.T) {
+	raw := `{
+  "networkInterfaces": {
+    "52:54:00:ab:cd:01": {
+      "ipam": {
+        "hostname": "node1",
+        "vlanID": 80,
+        "ipv4": {"address": "10.0.80.10", "prefix": 24, "gateway": "10.0.80.1"},
+        "ipv6": {"address": "2001:db8::10", "prefix": 64}
+      }
+    }
+  }
+}`
+
+	spec, err := Parse([]byte(raw))
+	if err != nil {
+		t.Fatalf("Parse() error: %v", err)
+	}
+
+	ipam := spec.NetworkInterfaces["52:54:00:ab:cd:01"].IPAM
+	if ipam == nil || ipam.Hostname != "node1" || ipam.VLANID != "80" {
+		t.Fatalf("unexpected ipam: %+v", ipam)
+	}
+	if ipam.IPv4.Prefix != "24" || ipam.IPv6.Prefix != "64" {
+		t.Fatalf("unexpected prefixes: %+v %+v", ipam.IPv4, ipam.IPv6)
+	}
+}
+
+func TestParseRejectsANonNumericPrefix(t *testing.T) {
+	_, err := Parse([]byte(`{"networkInterfaces": {"52:54:00:ab:cd:01": {"ipam": {"ipv4": {"prefix": true}}}}}`))
+	if err == nil || !strings.Contains(err.Error(), "prefix") && !strings.Contains(err.Error(), "number") {
+		t.Fatalf("expected a decoding error, got %v", err)
+	}
+}

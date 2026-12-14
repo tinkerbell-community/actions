@@ -84,6 +84,13 @@ The document follows the Talos
 format. Every entry is written on the `platform` layer, so the machine
 configuration can still override it.
 
+Both shapes Tinkerbell has stored are read. From Tinkerbell v0.29 the Hardware
+has upstream's shape: `prefix` and `vlanID` are integers, and `hostname` and
+`vlanID` sit once per interface in `networkInterfaces[].ipam`. Earlier fork
+releases stored them as strings, and `hostname` and `vlanID` per address
+family in `ipam.ipv4` and `ipam.ipv6`; those are used when the interface sets
+none.
+
 For each address in `networkInterfaces[].ipam.ipv4` and `ipam.ipv6`:
 
 - the interface's link `{name, up: true}`; with `vlanID` set, also a logical
